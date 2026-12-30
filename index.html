@@ -6,15 +6,15 @@
   <title>Crimsonking22 Demon Roulette</title>
   <style>
     :root {
-      --bg: #161718;
-      --surface: #1f2022;
-      --surface-2: #2a2c2f;
-      --border: #3a3d42;
-      --text: #f3f4f6;
-      --muted: #b8bec7;
-      --blue: #2563eb;
-      --green: #10b981;
-      --red: #ef4444;
+      --bg: #222326;
+      --surface: #2a2c30;
+      --surface-2: #32343a;
+      --border: rgba(255, 255, 255, 0.08);
+      --text: #eef0f3;
+      --muted: #b4bac2;
+      --blue: #2d7ff9;
+      --green: #16a37f;
+      --red: #e5484d;
     }
 
     * { box-sizing: border-box; }
@@ -56,6 +56,12 @@
       gap: 8px;
       cursor: pointer;
       user-select: none;
+    }
+
+    .filters input[type="checkbox"] {
+      accent-color: #2d7ff9;
+      width: 14px;
+      height: 14px;
     }
 
     .title-area {
@@ -147,10 +153,10 @@
     }
 
     .card {
-      background: var(--surface);
-      border: 1px solid rgba(255, 255, 255, 0.06);
+      background: transparent;
+      border: 0;
       border-radius: 8px;
-      padding: 16px 18px;
+      padding: 10px 12px;
       display: grid;
       grid-template-columns: 210px 1fr auto;
       gap: 18px;
@@ -159,6 +165,14 @@
 
     .card.history {
       opacity: 0.85;
+      grid-template-columns: 210px 1fr;
+    }
+
+    .card.active-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 16px 18px;
     }
 
     .thumb {
@@ -192,6 +206,13 @@
       line-height: 1.2;
     }
 
+    .done-pct {
+      font-size: 1.15rem;
+      font-weight: 400;
+      color: var(--muted);
+      margin-left: 6px;
+    }
+
     .copy-btn {
       background: transparent;
       color: var(--muted);
@@ -210,16 +231,6 @@
       color: var(--muted);
       font-style: italic;
       font-size: 1.02rem;
-    }
-
-    .result-badge {
-      margin-top: 8px;
-      display: inline-block;
-      font-size: 13px;
-      color: #d1d5db;
-      background: var(--surface-2);
-      padding: 4px 10px;
-      border-radius: 999px;
     }
 
     .controls-col {
@@ -265,7 +276,8 @@
     @media (max-width: 780px) {
       .topbar { grid-template-columns: 1fr; }
       .top-actions { justify-content: flex-start; }
-      .card { grid-template-columns: 1fr; }
+      .card,
+      .card.history { grid-template-columns: 1fr; }
       .thumb { width: 100%; height: 180px; }
       .controls-col { min-width: 0; }
     }
@@ -398,18 +410,16 @@
     function render() {
       cardsEl.innerHTML = "";
 
-      // Previous completed levels in this run
       for (const entry of state.history) {
         const el = document.createElement("article");
         el.className = "card history";
+        const pctText = entry.pctLabel ? `<span class="done-pct">${entry.pctLabel}</span>` : "";
         el.innerHTML = `
           ${thumbHtml(entry.level)}
           <div>
-            <div class="meta-title">#${entry.level.rank} - ${entry.level.name}</div>
+            <div class="meta-title">#${entry.level.rank} - ${entry.level.name} ${pctText}</div>
             <div class="creator">by ${entry.level.creator}</div>
-            <span class="result-badge">${entry.summary}</span>
           </div>
-          <div></div>
         `;
         cardsEl.appendChild(el);
       }
@@ -418,7 +428,7 @@
 
       if (state.pool.length === 0 || state.minPercent > 100) {
         const doneEl = document.createElement("article");
-        doneEl.className = "card";
+        doneEl.className = "card active-card";
         doneEl.innerHTML = `
           <div class="thumb">GG</div>
           <div>
@@ -434,7 +444,7 @@
 
       const current = state.pool[0];
       const card = document.createElement("article");
-      card.className = "card";
+      card.className = "card active-card";
       card.innerHTML = `
         ${thumbHtml(current)}
         <div>
@@ -476,14 +486,22 @@
           showToast(`Enter a % between ${state.minPercent} and 100`);
           return;
         }
-        state.history.push({ level: current, summary: `Done: ${val}% (req ${state.minPercent}%)` });
+        state.history.push({
+          level: current,
+          pctLabel: `${val}%`,
+          summary: `Done: ${val}% (req ${state.minPercent}%)`
+        });
         state.pool.shift();
         state.minPercent = val + 1;
         render();
       });
 
       card.querySelector("#giveUpBtn").addEventListener("click", () => {
-        state.history.push({ level: current, summary: `Gave up at ${state.minPercent}%` });
+        state.history.push({
+          level: current,
+          pctLabel: `Gave up at ${state.minPercent}%`,
+          summary: `Gave up at ${state.minPercent}%`
+        });
         state.active = false;
         render();
       });
