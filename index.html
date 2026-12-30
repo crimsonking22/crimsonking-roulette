@@ -32,7 +32,6 @@
       margin: 0 auto;
     }
 
-    /* Top bar matching the original layout */
     .topbar {
       display: grid;
       grid-template-columns: 180px 1fr auto;
@@ -59,14 +58,12 @@
     }
 
     .filters input[type="checkbox"] {
-      accent-color: #2d7ff9;
+      accent-color: var(--blue);
       width: 14px;
       height: 14px;
     }
 
-    .title-area {
-      text-align: center;
-    }
+    .title-area { text-align: center; }
 
     h1 {
       margin: 0;
@@ -103,49 +100,30 @@
     .btn-done { background: var(--green); padding: 9px 16px; }
     .btn-giveup { background: var(--red); padding: 9px 16px; }
 
-    /* Setup panel (collapsible / before start) */
-    .setup-card {
+    .status-bar {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 8px;
-      padding: 18px;
+      padding: 14px 18px;
       margin-bottom: 18px;
-    }
-
-    .setup-card summary {
-      cursor: pointer;
-      font-weight: 600;
-      color: var(--muted);
-      margin-bottom: 10px;
-    }
-
-    textarea {
-      width: 100%;
-      background: #121315;
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 10px 12px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 13px;
-      resize: vertical;
-    }
-
-    .setup-row {
       display: flex;
       flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .status-text {
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .status-actions {
+      display: flex;
       gap: 10px;
       align-items: center;
-      margin-top: 12px;
     }
 
-    .hint {
-      color: var(--muted);
-      font-size: 13px;
-      margin: 8px 0 0;
-    }
-
-    /* Roulette cards */
     .stack {
       display: flex;
       flex-direction: column;
@@ -302,22 +280,13 @@
       </div>
     </header>
 
-    <details class="setup-card" id="setupPanel" open>
-      <summary>Level Pool &amp; AREDL Import (format: <code>#rank | Name | Creator | optional_image_url</code>)</summary>
-      <textarea id="poolInput" rows="7">#67 | poocubed | unknown |
-#75 | Gaggatrondra | unknown |
-#80 | The Plunge | Dolabill |
-#124 | The Golden | Bo |
-#126 | Oblivion | Rubik |
-#139 | Shukketsu | unknown |</textarea>
-      <p class="hint">
-        Tip: You can also paste a JSON array of objects (<code>[{"rank":67,"name":"poocubed","creator":"..."}]</code>) and click Load Pool.
-      </p>
-      <div class="setup-row">
+    <section class="status-bar" id="statusBar">
+      <div class="status-text" id="poolStatus">Loading levels.json...</div>
+      <div class="status-actions">
         <button class="btn-start" id="startBtn" type="button">Start Roulette</button>
-        <button class="btn-save" id="loadPoolBtn" type="button">Load Pool</button>
+        <button class="btn-save" id="reloadFileBtn" type="button">Reload File</button>
       </div>
-    </details>
+    </section>
 
     <main class="stack" id="cards"></main>
   </div>
@@ -325,19 +294,12 @@
   <div class="toast" id="toast"></div>
 
   <script>
-    const STORAGE_KEY = "crimsonking_aredl_roulette_v1";
+    const LEVELS_URL = "./levels";
+    const STORAGE_KEY = "crimsonking_roulette_run_v1";
 
-    const DEFAULT_LEVELS = [
-      { rank: 67, name: "poocubed", creator: "unknown", thumb: "" },
-      { rank: 75, name: "Gaggatrondra", creator: "unknown", thumb: "" },
-      { rank: 80, name: "The Plunge", creator: "Dolabill", thumb: "" },
-      { rank: 124, name: "The Golden", creator: "Bo", thumb: "" },
-      { rank: 126, name: "Oblivion", creator: "Rubik", thumb: "" },
-      { rank: 139, name: "Shukketsu", creator: "unknown", thumb: "" }
-    ];
-
+    let sourceLevels = [];
     let state = {
-      pool: [...DEFAULT_LEVELS],
+      pool: [],
       history: [],
       minPercent: 1,
       active: false,
@@ -345,8 +307,8 @@
     };
 
     const cardsEl = document.getElementById("cards");
-    const poolInputEl = document.getElementById("poolInput");
-    const setupPanelEl = document.getElementById("setupPanel");
+    const statusBarEl = document.getElementById("statusBar");
+    const poolStatusEl = document.getElementById("poolStatus");
     const toastEl = document.getElementById("toast");
 
     function showToast(msg) {
@@ -365,39 +327,34 @@
       return copy;
     }
 
-    function parsePool(raw) {
-      const trimmed = raw.trim();
-      if (!trimmed) return [];
-
-      if (trimmed.startsWith("[")) {
-        const parsed = JSON.parse(trimmed);
-        return parsed.map(item => ({
-          rank: item.rank ?? item.position ?? "?",
-          name: item.name ?? item.level_name ?? "Unknown",
-          creator: item.creator ?? item.publisher ?? "unknown",
-          thumb: item.thumb ?? item.thumbnail ?? ""
-        }));
-      }
-
-      return trimmed.split("\n").map(line => line.trim()).filter(Boolean).map(line => {
-        const parts = line.split("|").map(p => p.trim());
-        if (parts.length >= 2) {
-          return {
-            rank: parts[0].replace(/^#/, ""),
-            name: parts[1],
-            creator: parts[2] || "unknown",
-            thumb: parts[3] || ""
-          };
-        }
-        const match = line.match(/^#?(\d+)\s*[-–—:]?\s*(.+)$/);
-        return match
-          ? { rank: match[1], name: match[2].trim(), creator: "unknown", thumb: "" }
-          : { rank: "?", name: line, creator: "unknown", thumb: "" };
-      });
+    function normalizeLevels(raw) {
+      if (!Array.isArray(raw)) return [];
+      return raw.map(item => ({
+        rank: item.rank ?? item.position ?? "?",
+        name: item.name ?? item.level_name ?? "Unknown",
+        creator: item.creator ?? item.publisher ?? "unknown",
+        thumb: item.thumb ?? item.thumbnail ?? ""
+      }));
     }
 
-    function serializePool(levels) {
-      return levels.map(l => `#${l.rank} | ${l.name} | ${l.creator} | ${l.thumb || ""}`).join("\n");
+    async function fetchLevelsFile(notify = false) {
+      try {
+        const res = await fetch(`${LEVELS_URL}?t=${Date.now()}`, { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const normalized = normalizeLevels(data);
+        if (!normalized.length) throw new Error("Empty levels.json");
+
+        sourceLevels = normalized;
+        if (!state.active && !state.pool.length) {
+          state.pool = [...sourceLevels];
+        }
+        poolStatusEl.textContent = `Loaded ${sourceLevels.length} level${sourceLevels.length === 1 ? "" : "s"} from levels.json`;
+        if (notify) showToast(`Reloaded ${sourceLevels.length} levels`);
+      } catch (err) {
+        poolStatusEl.textContent = `Could not load levels.json (${err.message}). Check that it is in the repo root.`;
+        if (notify) showToast("Failed to load levels.json");
+      }
     }
 
     function thumbHtml(level) {
@@ -439,6 +396,7 @@
         `;
         cardsEl.appendChild(doneEl);
         state.active = false;
+        statusBarEl.style.display = "flex";
         return;
       }
 
@@ -480,29 +438,21 @@
       });
 
       card.querySelector("#doneBtn").addEventListener("click", () => {
-        const input = card.querySelector("#pctInput");
-        const val = parseInt(input.value, 10);
+        const val = parseInt(card.querySelector("#pctInput").value, 10);
         if (Number.isNaN(val) || val < state.minPercent || val > 100) {
           showToast(`Enter a % between ${state.minPercent} and 100`);
           return;
         }
-        state.history.push({
-          level: current,
-          pctLabel: `${val}%`,
-          summary: `Done: ${val}% (req ${state.minPercent}%)`
-        });
+        state.history.push({ level: current, pctLabel: `${val}%` });
         state.pool.shift();
         state.minPercent = val + 1;
         render();
       });
 
       card.querySelector("#giveUpBtn").addEventListener("click", () => {
-        state.history.push({
-          level: current,
-          pctLabel: `Gave up at ${state.minPercent}%`,
-          summary: `Gave up at ${state.minPercent}%`
-        });
+        state.history.push({ level: current, pctLabel: `Gave up at ${state.minPercent}%` });
         state.active = false;
+        statusBarEl.style.display = "flex";
         render();
       });
 
@@ -521,58 +471,53 @@
 
     document.getElementById("saveBtn").addEventListener("click", saveState);
 
-    document.getElementById("loadPoolBtn").addEventListener("click", () => {
-      try {
-        const parsed = parsePool(poolInputEl.value);
-        if (!parsed.length) return showToast("Pool is empty");
-        state.pool = parsed;
-        poolInputEl.value = serializePool(parsed);
-        showToast(`Loaded ${parsed.length} levels`);
-      } catch {
-        showToast("Invalid pool format");
+    document.getElementById("reloadFileBtn").addEventListener("click", async () => {
+      await fetchLevelsFile(true);
+      if (!state.active) {
+        state.pool = [...sourceLevels];
+        render();
       }
     });
 
-    document.getElementById("startBtn").addEventListener("click", () => {
-      try {
-        const parsed = parsePool(poolInputEl.value);
-        if (!parsed.length) return showToast("Add at least one level first");
-        state.pool = shuffle(parsed);
-        state.history = [];
-        state.minPercent = 1;
-        state.active = true;
-        setupPanelEl.open = false;
-        render();
-      } catch {
-        showToast("Invalid pool format");
-      }
+    document.getElementById("startBtn").addEventListener("click", async () => {
+      if (!sourceLevels.length) await fetchLevelsFile(false);
+      if (!sourceLevels.length) return showToast("levels.json is empty or missing");
+
+      state.pool = shuffle(sourceLevels);
+      state.history = [];
+      state.minPercent = 1;
+      state.active = true;
+      statusBarEl.style.display = "none";
+      render();
     });
 
     document.getElementById("restartBtn").addEventListener("click", () => {
+      state.pool = [...sourceLevels];
       state.history = [];
       state.minPercent = 1;
       state.active = false;
-      setupPanelEl.open = true;
+      localStorage.removeItem(STORAGE_KEY);
+      statusBarEl.style.display = "flex";
       render();
       showToast("Reset roulette");
     });
 
-    // Restore saved state on load
-    const rawSaved = localStorage.getItem(STORAGE_KEY);
-    if (rawSaved) {
-      try {
-        const loaded = JSON.parse(rawSaved);
-        state = { ...state, ...loaded };
-        document.getElementById("filterMain").checked = Boolean(state.filters?.main);
-        document.getElementById("filterExtended").checked = Boolean(state.filters?.extended);
-        document.getElementById("filterLegacy").checked = Boolean(state.filters?.legacy);
-        if (Array.isArray(state.pool) && state.pool.length) {
-          poolInputEl.value = serializePool(state.pool);
-        }
-      } catch {}
-    }
+    (async () => {
+      const rawSaved = localStorage.getItem(STORAGE_KEY);
+      if (rawSaved) {
+        try {
+          const loaded = JSON.parse(rawSaved);
+          state = { ...state, ...loaded };
+          document.getElementById("filterMain").checked = Boolean(state.filters?.main);
+          document.getElementById("filterExtended").checked = Boolean(state.filters?.extended);
+          document.getElementById("filterLegacy").checked = Boolean(state.filters?.legacy);
+          if (state.active) statusBarEl.style.display = "none";
+        } catch {}
+      }
 
-    render();
+      await fetchLevelsFile(false);
+      render();
+    })();
   </script>
 </body>
 </html>
