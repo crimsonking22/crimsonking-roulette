@@ -95,34 +95,32 @@
     button:active { transform: translateY(1px); }
 
     .btn-save { background: var(--blue); padding: 9px 16px; }
+    .btn-start { background: var(--green); padding: 9px 16px; }
     .btn-restart { background: var(--red); padding: 9px 16px; }
-    .btn-start { background: var(--green); padding: 10px 18px; }
     .btn-done { background: var(--green); padding: 9px 16px; }
     .btn-giveup { background: var(--red); padding: 9px 16px; }
 
-    .status-bar {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 14px 18px;
-      margin-bottom: 18px;
+    .pool-meta {
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-    }
-
-    .status-text {
+      margin: -14px 0 18px;
+      padding: 0 4px;
+      font-size: 13px;
       color: var(--muted);
-      font-size: 14px;
     }
 
-    .status-actions {
-      display: flex;
-      gap: 10px;
-      align-items: center;
+    .link-btn {
+      background: transparent;
+      color: var(--muted);
+      padding: 2px 6px;
+      font-size: 12px;
+      font-weight: 500;
+      text-decoration: underline;
     }
+
+    .link-btn:hover { color: var(--text); }
 
     .stack {
       display: flex;
@@ -142,7 +140,7 @@
     }
 
     .card.history {
-      opacity: 0.85;
+      opacity: 0.9;
       grid-template-columns: 210px 1fr;
     }
 
@@ -234,6 +232,26 @@
       gap: 10px;
     }
 
+    .results-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 26px 20px;
+      text-align: center;
+    }
+
+    .results-title {
+      font-size: 1.65rem;
+      font-weight: 600;
+      margin: 0 0 12px;
+    }
+
+    .results-line {
+      color: var(--muted);
+      font-size: 1.05rem;
+      margin: 4px 0;
+    }
+
     .toast {
       position: fixed;
       bottom: 20px;
@@ -276,17 +294,14 @@
 
       <div class="top-actions">
         <button class="btn-save" id="saveBtn" type="button">Save</button>
-        <button class="btn-restart" id="restartBtn" type="button">Restart</button>
+        <button class="btn-start" id="runActionBtn" type="button">Start</button>
       </div>
     </header>
 
-    <section class="status-bar" id="statusBar">
-      <div class="status-text" id="poolStatus">Loading levels.json...</div>
-      <div class="status-actions">
-        <button class="btn-start" id="startBtn" type="button">Start Roulette</button>
-        <button class="btn-save" id="reloadFileBtn" type="button">Reload File</button>
-      </div>
-    </section>
+    <div class="pool-meta">
+      <span id="poolStatus">Loading levels...</span>
+      <button class="link-btn" id="reloadFileBtn" type="button">Reload levels</button>
+    </div>
 
     <main class="stack" id="cards"></main>
   </div>
@@ -303,12 +318,13 @@
       history: [],
       minPercent: 1,
       active: false,
+      finished: false,
       filters: { main: true, extended: true, legacy: false }
     };
 
     const cardsEl = document.getElementById("cards");
-    const statusBarEl = document.getElementById("statusBar");
     const poolStatusEl = document.getElementById("poolStatus");
+    const runActionBtn = document.getElementById("runActionBtn");
     const toastEl = document.getElementById("toast");
 
     function showToast(msg) {
@@ -343,17 +359,17 @@
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         const normalized = normalizeLevels(data);
-        if (!normalized.length) throw new Error("Empty levels.json");
+        if (!normalized.length) throw new Error("Empty levels file");
 
         sourceLevels = normalized;
         if (!state.active && !state.pool.length) {
           state.pool = [...sourceLevels];
         }
-        poolStatusEl.textContent = `Loaded ${sourceLevels.length} level${sourceLevels.length === 1 ? "" : "s"} from levels.json`;
+        poolStatusEl.textContent = `${sourceLevels.length} level${sourceLevels.length === 1 ? "" : "s"} in levels`;
         if (notify) showToast(`Reloaded ${sourceLevels.length} levels`);
       } catch (err) {
-        poolStatusEl.textContent = `Could not load levels.json (${err.message}). Check that it is in the repo root.`;
-        if (notify) showToast("Failed to load levels.json");
+        poolStatusEl.textContent = `Could not load levels (${err.message})`;
+        if (notify) showToast("Failed to load levels");
       }
     }
 
@@ -364,8 +380,36 @@
       return `<div class="thumb">#${level.rank} Preview</div>`;
     }
 
+    function syncTopButton() {
+      const inRun = state.active || state.finished || state.history.length > 0;
+      runActionBtn.textContent = inRun ? "Restart" : "Start";
+      runActionBtn.className = inRun ? "btn-restart" : "btn-start";
+    }
+
+    function getHighestPercent() {
+      let highest = 0;
+      for (const entry of state.history) {
+        if (typeof entry.pct === "number" && entry.pct > highest) {
+          highest = entry.pct;
+        }
+      }
+      return highest;
+    }
+
+    function renderResults() {
+      const box = document.createElement("section");
+      box.className = "results-card";
+      box.innerHTML = `
+        <h2 class="results-title">Results</h2>
+        <div class="results-line">Number of demons: ${state.history.length}</div>
+        <div class="results-line">Highest percent: ${getHighestPercent()}%</div>
+      `;
+      cardsEl.appendChild(box);
+    }
+
     function render() {
       cardsEl.innerHTML = "";
+      syncTopButton();
 
       for (const entry of state.history) {
         const el = document.createElement("article");
@@ -381,22 +425,18 @@
         cardsEl.appendChild(el);
       }
 
+      if (state.finished) {
+        renderResults();
+        return;
+      }
+
       if (!state.active) return;
 
       if (state.pool.length === 0 || state.minPercent > 100) {
-        const doneEl = document.createElement("article");
-        doneEl.className = "card active-card";
-        doneEl.innerHTML = `
-          <div class="thumb">GG</div>
-          <div>
-            <div class="meta-title">Roulette Complete</div>
-            <div class="creator">Reached ${Math.min(state.minPercent - 1, 100)}% across ${state.history.length} levels.</div>
-          </div>
-          <div></div>
-        `;
-        cardsEl.appendChild(doneEl);
         state.active = false;
-        statusBarEl.style.display = "flex";
+        state.finished = true;
+        syncTopButton();
+        renderResults();
         return;
       }
 
@@ -443,16 +483,16 @@
           showToast(`Enter a % between ${state.minPercent} and 100`);
           return;
         }
-        state.history.push({ level: current, pctLabel: `${val}%` });
+        state.history.push({ level: current, pct: val, pctLabel: `${val}%` });
         state.pool.shift();
         state.minPercent = val + 1;
         render();
       });
 
       card.querySelector("#giveUpBtn").addEventListener("click", () => {
-        state.history.push({ level: current, pctLabel: `Gave up at ${state.minPercent}%` });
+        state.history.push({ level: current, pct: 0, pctLabel: `Gave up at ${state.minPercent}%` });
         state.active = false;
-        statusBarEl.style.display = "flex";
+        state.finished = true;
         render();
       });
 
@@ -469,37 +509,46 @@
       showToast("Saved run");
     }
 
-    document.getElementById("saveBtn").addEventListener("click", saveState);
-
-    document.getElementById("reloadFileBtn").addEventListener("click", async () => {
-      await fetchLevelsFile(true);
-      if (!state.active) {
-        state.pool = [...sourceLevels];
-        render();
-      }
-    });
-
-    document.getElementById("startBtn").addEventListener("click", async () => {
+    async function startRun() {
       if (!sourceLevels.length) await fetchLevelsFile(false);
-      if (!sourceLevels.length) return showToast("levels.json is empty or missing");
+      if (!sourceLevels.length) return showToast("levels file is empty or missing");
 
       state.pool = shuffle(sourceLevels);
       state.history = [];
       state.minPercent = 1;
       state.active = true;
-      statusBarEl.style.display = "none";
+      state.finished = false;
       render();
-    });
+    }
 
-    document.getElementById("restartBtn").addEventListener("click", () => {
+    function restartRun() {
       state.pool = [...sourceLevels];
       state.history = [];
       state.minPercent = 1;
       state.active = false;
+      state.finished = false;
       localStorage.removeItem(STORAGE_KEY);
-      statusBarEl.style.display = "flex";
       render();
       showToast("Reset roulette");
+    }
+
+    document.getElementById("saveBtn").addEventListener("click", saveState);
+
+    runActionBtn.addEventListener("click", async () => {
+      const inRun = state.active || state.finished || state.history.length > 0;
+      if (inRun) {
+        restartRun();
+      } else {
+        await startRun();
+      }
+    });
+
+    document.getElementById("reloadFileBtn").addEventListener("click", async () => {
+      await fetchLevelsFile(true);
+      if (!state.active && !state.finished) {
+        state.pool = [...sourceLevels];
+        render();
+      }
     });
 
     (async () => {
@@ -511,13 +560,8 @@
           document.getElementById("filterMain").checked = Boolean(state.filters?.main);
           document.getElementById("filterExtended").checked = Boolean(state.filters?.extended);
           document.getElementById("filterLegacy").checked = Boolean(state.filters?.legacy);
-          if (state.active) statusBarEl.style.display = "none";
         } catch {}
       }
 
       await fetchLevelsFile(false);
       render();
-    })();
-  </script>
-</body>
-</html>
