@@ -3,36 +3,349 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Crimsonking22 AREDL Roulette</title>
+  <title>Crimsonking22 Demon Roulette</title>
   <style>
-    body { font-family: system-ui, sans-serif; background: #18181b; color: #f4f4f5; max-width: 720px; margin: 40px auto; padding: 0 16px; }
-    textarea, input { width: 100%; background: #27272a; color: #fff; border: 1px solid #3f3f46; border-radius: 8px; padding: 10px; margin-top: 6px; }
-    button { background: #10b981; color: #fff; border: 0; border-radius: 8px; padding: 10px 16px; font-weight: 700; cursor: pointer; margin-top: 12px; }
-    .card { background: #27272a; border-radius: 10px; padding: 18px; margin-top: 16px; }
-    .muted { color: #a1a1aa; font-size: 0.9rem; }
+    :root {
+      --bg: #161718;
+      --surface: #1f2022;
+      --surface-2: #2a2c2f;
+      --border: #3a3d42;
+      --text: #f3f4f6;
+      --muted: #b8bec7;
+      --blue: #2563eb;
+      --green: #10b981;
+      --red: #ef4444;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      padding: 28px 20px 64px;
+    }
+
+    .wrap {
+      max-width: 1040px;
+      margin: 0 auto;
+    }
+
+    /* Top bar matching the original layout */
+    .topbar {
+      display: grid;
+      grid-template-columns: 180px 1fr auto;
+      align-items: start;
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+
+    .filters {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 14px;
+      color: var(--text);
+      padding-top: 4px;
+    }
+
+    .filters label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .title-area {
+      text-align: center;
+    }
+
+    h1 {
+      margin: 0;
+      display: inline-block;
+      font-size: clamp(1.6rem, 3vw, 2.35rem);
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      border-bottom: 2px dashed rgba(243, 244, 246, 0.75);
+      padding-bottom: 3px;
+    }
+
+    .top-actions {
+      display: flex;
+      gap: 10px;
+      padding-top: 4px;
+    }
+
+    button {
+      border: 0;
+      border-radius: 5px;
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+      color: #fff;
+      transition: filter 0.12s ease, transform 0.06s ease;
+    }
+
+    button:hover { filter: brightness(1.08); }
+    button:active { transform: translateY(1px); }
+
+    .btn-save { background: var(--blue); padding: 9px 16px; }
+    .btn-restart { background: var(--red); padding: 9px 16px; }
+    .btn-start { background: var(--green); padding: 10px 18px; }
+    .btn-done { background: var(--green); padding: 9px 16px; }
+    .btn-giveup { background: var(--red); padding: 9px 16px; }
+
+    /* Setup panel (collapsible / before start) */
+    .setup-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 18px;
+      margin-bottom: 18px;
+    }
+
+    .setup-card summary {
+      cursor: pointer;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    textarea {
+      width: 100%;
+      background: #121315;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px;
+      resize: vertical;
+    }
+
+    .setup-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-top: 12px;
+    }
+
+    .hint {
+      color: var(--muted);
+      font-size: 13px;
+      margin: 8px 0 0;
+    }
+
+    /* Roulette cards */
+    .stack {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 8px;
+      padding: 16px 18px;
+      display: grid;
+      grid-template-columns: 210px 1fr auto;
+      gap: 18px;
+      align-items: center;
+    }
+
+    .card.history {
+      opacity: 0.85;
+    }
+
+    .thumb {
+      width: 210px;
+      height: 118px;
+      border-radius: 6px;
+      object-fit: cover;
+      background: linear-gradient(135deg, #2b2f36, #17181b);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      font-size: 12px;
+      overflow: hidden;
+    }
+
+    .thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .meta-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 1.7rem;
+      font-weight: 600;
+      line-height: 1.2;
+    }
+
+    .copy-btn {
+      background: transparent;
+      color: var(--muted);
+      padding: 2px 6px;
+      font-size: 16px;
+      border-radius: 4px;
+    }
+
+    .copy-btn:hover {
+      color: var(--text);
+      background: var(--surface-2);
+    }
+
+    .creator {
+      margin-top: 6px;
+      color: var(--muted);
+      font-style: italic;
+      font-size: 1.02rem;
+    }
+
+    .result-badge {
+      margin-top: 8px;
+      display: inline-block;
+      font-size: 13px;
+      color: #d1d5db;
+      background: var(--surface-2);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .controls-col {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 190px;
+    }
+
+    .pct-input {
+      width: 100%;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      padding: 10px 12px;
+      font-size: 14px;
+    }
+
+    .btn-pair {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #111827;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+
+    .toast.show { opacity: 1; }
+
+    @media (max-width: 780px) {
+      .topbar { grid-template-columns: 1fr; }
+      .top-actions { justify-content: flex-start; }
+      .card { grid-template-columns: 1fr; }
+      .thumb { width: 100%; height: 180px; }
+      .controls-col { min-width: 0; }
+    }
   </style>
 </head>
 <body>
-  <h1>Crimsonking22 Roulette</h1>
-  <p class="muted">Paste one level per line (for example: <code>#67 poocubed</code>) to test your pool right away.</p>
-  <textarea id="levelsInput" rows="6">#67 poocubed
-#75 Gaggatrondra
-#80 The Plunge
-#124 The Golden
-#126 Oblivion
-#139 Shukketsu</textarea>
-  <button id="startBtn">Start Roulette</button>
-  <div id="game"></div>
+  <div class="wrap">
+    <header class="topbar">
+      <div class="filters">
+        <label><input type="checkbox" id="filterMain" checked /> Main list</label>
+        <label><input type="checkbox" id="filterExtended" checked /> Extended list</label>
+        <label><input type="checkbox" id="filterLegacy" /> Legacy list</label>
+      </div>
+
+      <div class="title-area">
+        <h1>Crimsonking22 Roulette</h1>
+      </div>
+
+      <div class="top-actions">
+        <button class="btn-save" id="saveBtn" type="button">Save</button>
+        <button class="btn-restart" id="restartBtn" type="button">Restart</button>
+      </div>
+    </header>
+
+    <details class="setup-card" id="setupPanel" open>
+      <summary>Level Pool &amp; AREDL Import (format: <code>#rank | Name | Creator | optional_image_url</code>)</summary>
+      <textarea id="poolInput" rows="7">#67 | poocubed | unknown |
+#75 | Gaggatrondra | unknown |
+#80 | The Plunge | Dolabill |
+#124 | The Golden | Bo |
+#126 | Oblivion | Rubik |
+#139 | Shukketsu | unknown |</textarea>
+      <p class="hint">
+        Tip: You can also paste a JSON array of objects (<code>[{"rank":67,"name":"poocubed","creator":"..."}]</code>) and click Load Pool.
+      </p>
+      <div class="setup-row">
+        <button class="btn-start" id="startBtn" type="button">Start Roulette</button>
+        <button class="btn-save" id="loadPoolBtn" type="button">Load Pool</button>
+      </div>
+    </details>
+
+    <main class="stack" id="cards"></main>
+  </div>
+
+  <div class="toast" id="toast"></div>
 
   <script>
-    let pool = [];
-    let targetPercent = 1;
-    let history = [];
+    const STORAGE_KEY = "crimsonking_aredl_roulette_v1";
 
-    const gameEl = document.getElementById("game");
+    const DEFAULT_LEVELS = [
+      { rank: 67, name: "poocubed", creator: "unknown", thumb: "" },
+      { rank: 75, name: "Gaggatrondra", creator: "unknown", thumb: "" },
+      { rank: 80, name: "The Plunge", creator: "Dolabill", thumb: "" },
+      { rank: 124, name: "The Golden", creator: "Bo", thumb: "" },
+      { rank: 126, name: "Oblivion", creator: "Rubik", thumb: "" },
+      { rank: 139, name: "Shukketsu", creator: "unknown", thumb: "" }
+    ];
+
+    let state = {
+      pool: [...DEFAULT_LEVELS],
+      history: [],
+      minPercent: 1,
+      active: false,
+      filters: { main: true, extended: true, legacy: false }
+    };
+
+    const cardsEl = document.getElementById("cards");
+    const poolInputEl = document.getElementById("poolInput");
+    const setupPanelEl = document.getElementById("setupPanel");
+    const toastEl = document.getElementById("toast");
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add("show");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => toastEl.classList.remove("show"), 1800);
+    }
 
     function shuffle(arr) {
-      const copy = [...arr];
+      const copy = arr.map(x => ({ ...x }));
       for (let i = copy.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [copy[i], copy[j]] = [copy[j], copy[i]];
@@ -40,48 +353,208 @@
       return copy;
     }
 
-    function render() {
-      const histHtml = history.map(h => `<div class="muted">${h}</div>`).join("");
-      if (!pool.length || targetPercent > 100) {
-        gameEl.innerHTML = `<div class="card"><h2>Run Finished</h2>${histHtml}</div>`;
-        return;
+    function parsePool(raw) {
+      const trimmed = raw.trim();
+      if (!trimmed) return [];
+
+      if (trimmed.startsWith("[")) {
+        const parsed = JSON.parse(trimmed);
+        return parsed.map(item => ({
+          rank: item.rank ?? item.position ?? "?",
+          name: item.name ?? item.level_name ?? "Unknown",
+          creator: item.creator ?? item.publisher ?? "unknown",
+          thumb: item.thumb ?? item.thumbnail ?? ""
+        }));
       }
-      const current = pool[0];
-      gameEl.innerHTML = `
-        <div class="card">
-          ${histHtml}
-          <h2>${current}</h2>
-          <p>Target: <strong>${targetPercent}%+</strong></p>
-          <input id="pct" type="number" min="${targetPercent}" max="100" value="${targetPercent}" />
-          <button id="doneBtn">Done</button>
-          <button id="giveUpBtn" style="background:#ef4444;margin-left:8px;">Give Up</button>
-        </div>
-      `;
-      document.getElementById("doneBtn").onclick = () => {
-        const val = Number(document.getElementById("pct").value);
-        if (Number.isNaN(val) || val < targetPercent || val > 100) return;
-        history.push(`${current} -> ${val}%`);
-        pool.shift();
-        targetPercent = val + 1;
-        render();
-      };
-      document.getElementById("giveUpBtn").onclick = () => {
-        history.push(`${current} -> Gave up at ${targetPercent}%`);
-        pool = [];
-        render();
-      };
+
+      return trimmed.split("\n").map(line => line.trim()).filter(Boolean).map(line => {
+        const parts = line.split("|").map(p => p.trim());
+        if (parts.length >= 2) {
+          return {
+            rank: parts[0].replace(/^#/, ""),
+            name: parts[1],
+            creator: parts[2] || "unknown",
+            thumb: parts[3] || ""
+          };
+        }
+        const match = line.match(/^#?(\d+)\s*[-–—:]?\s*(.+)$/);
+        return match
+          ? { rank: match[1], name: match[2].trim(), creator: "unknown", thumb: "" }
+          : { rank: "?", name: line, creator: "unknown", thumb: "" };
+      });
     }
 
-    document.getElementById("startBtn").onclick = () => {
-      const lines = document.getElementById("levelsInput").value
-        .split("\n")
-        .map(s => s.trim())
-        .filter(Boolean);
-      pool = shuffle(lines);
-      targetPercent = 1;
-      history = [];
+    function serializePool(levels) {
+      return levels.map(l => `#${l.rank} | ${l.name} | ${l.creator} | ${l.thumb || ""}`).join("\n");
+    }
+
+    function thumbHtml(level) {
+      if (level.thumb) {
+        return `<div class="thumb"><img src="${level.thumb}" alt="${level.name}" onerror="this.parentElement.textContent='No preview'" /></div>`;
+      }
+      return `<div class="thumb">#${level.rank} Preview</div>`;
+    }
+
+    function render() {
+      cardsEl.innerHTML = "";
+
+      // Previous completed levels in this run
+      for (const entry of state.history) {
+        const el = document.createElement("article");
+        el.className = "card history";
+        el.innerHTML = `
+          ${thumbHtml(entry.level)}
+          <div>
+            <div class="meta-title">#${entry.level.rank} - ${entry.level.name}</div>
+            <div class="creator">by ${entry.level.creator}</div>
+            <span class="result-badge">${entry.summary}</span>
+          </div>
+          <div></div>
+        `;
+        cardsEl.appendChild(el);
+      }
+
+      if (!state.active) return;
+
+      if (state.pool.length === 0 || state.minPercent > 100) {
+        const doneEl = document.createElement("article");
+        doneEl.className = "card";
+        doneEl.innerHTML = `
+          <div class="thumb">GG</div>
+          <div>
+            <div class="meta-title">Roulette Complete</div>
+            <div class="creator">Reached ${Math.min(state.minPercent - 1, 100)}% across ${state.history.length} levels.</div>
+          </div>
+          <div></div>
+        `;
+        cardsEl.appendChild(doneEl);
+        state.active = false;
+        return;
+      }
+
+      const current = state.pool[0];
+      const card = document.createElement("article");
+      card.className = "card";
+      card.innerHTML = `
+        ${thumbHtml(current)}
+        <div>
+          <div class="meta-title">
+            <span>#${current.rank} - ${current.name}</span>
+            <button class="copy-btn" type="button" title="Copy level name">⧉</button>
+          </div>
+          <div class="creator">by ${current.creator}</div>
+        </div>
+        <div class="controls-col">
+          <input
+            class="pct-input"
+            id="pctInput"
+            type="number"
+            min="${state.minPercent}"
+            max="100"
+            placeholder="At least ${state.minPercent}%"
+          />
+          <div class="btn-pair">
+            <button class="btn-done" id="doneBtn" type="button">Done</button>
+            <button class="btn-giveup" id="giveUpBtn" type="button">Give up</button>
+          </div>
+        </div>
+      `;
+
+      card.querySelector(".copy-btn").addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(current.name);
+          showToast(`Copied "${current.name}"`);
+        } catch {
+          showToast("Copy blocked by browser");
+        }
+      });
+
+      card.querySelector("#doneBtn").addEventListener("click", () => {
+        const input = card.querySelector("#pctInput");
+        const val = parseInt(input.value, 10);
+        if (Number.isNaN(val) || val < state.minPercent || val > 100) {
+          showToast(`Enter a % between ${state.minPercent} and 100`);
+          return;
+        }
+        state.history.push({ level: current, summary: `Done: ${val}% (req ${state.minPercent}%)` });
+        state.pool.shift();
+        state.minPercent = val + 1;
+        render();
+      });
+
+      card.querySelector("#giveUpBtn").addEventListener("click", () => {
+        state.history.push({ level: current, summary: `Gave up at ${state.minPercent}%` });
+        state.active = false;
+        render();
+      });
+
+      cardsEl.appendChild(card);
+    }
+
+    function saveState() {
+      state.filters = {
+        main: document.getElementById("filterMain").checked,
+        extended: document.getElementById("filterExtended").checked,
+        legacy: document.getElementById("filterLegacy").checked
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      showToast("Saved run");
+    }
+
+    document.getElementById("saveBtn").addEventListener("click", saveState);
+
+    document.getElementById("loadPoolBtn").addEventListener("click", () => {
+      try {
+        const parsed = parsePool(poolInputEl.value);
+        if (!parsed.length) return showToast("Pool is empty");
+        state.pool = parsed;
+        poolInputEl.value = serializePool(parsed);
+        showToast(`Loaded ${parsed.length} levels`);
+      } catch {
+        showToast("Invalid pool format");
+      }
+    });
+
+    document.getElementById("startBtn").addEventListener("click", () => {
+      try {
+        const parsed = parsePool(poolInputEl.value);
+        if (!parsed.length) return showToast("Add at least one level first");
+        state.pool = shuffle(parsed);
+        state.history = [];
+        state.minPercent = 1;
+        state.active = true;
+        setupPanelEl.open = false;
+        render();
+      } catch {
+        showToast("Invalid pool format");
+      }
+    });
+
+    document.getElementById("restartBtn").addEventListener("click", () => {
+      state.history = [];
+      state.minPercent = 1;
+      state.active = false;
+      setupPanelEl.open = true;
       render();
-    };
+      showToast("Reset roulette");
+    });
+
+    // Restore saved state on load
+    const rawSaved = localStorage.getItem(STORAGE_KEY);
+    if (rawSaved) {
+      try {
+        const loaded = JSON.parse(rawSaved);
+        state = { ...state, ...loaded };
+        document.getElementById("filterMain").checked = Boolean(state.filters?.main);
+        document.getElementById("filterExtended").checked = Boolean(state.filters?.extended);
+        document.getElementById("filterLegacy").checked = Boolean(state.filters?.legacy);
+        if (Array.isArray(state.pool) && state.pool.length) {
+          poolInputEl.value = serializePool(state.pool);
+        }
+      } catch {}
+    }
+
+    render();
   </script>
 </body>
 </html>
