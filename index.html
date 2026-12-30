@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Crimsonking22 AREDL Roulette</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #18181b; color: #f4f4f5; max-width: 720px; margin: 40px auto; padding: 0 16px; }
+    textarea, input { width: 100%; background: #27272a; color: #fff; border: 1px solid #3f3f46; border-radius: 8px; padding: 10px; margin-top: 6px; }
+    button { background: #10b981; color: #fff; border: 0; border-radius: 8px; padding: 10px 16px; font-weight: 700; cursor: pointer; margin-top: 12px; }
+    .card { background: #27272a; border-radius: 10px; padding: 18px; margin-top: 16px; }
+    .muted { color: #a1a1aa; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <h1>Crimsonking22 Roulette</h1>
+  <p class="muted">Paste one level per line (for example: <code>#67 poocubed</code>) to test your pool right away.</p>
+  <textarea id="levelsInput" rows="6">#67 poocubed
+#75 Gaggatrondra
+#80 The Plunge
+#124 The Golden
+#126 Oblivion
+#139 Shukketsu</textarea>
+  <button id="startBtn">Start Roulette</button>
+  <div id="game"></div>
+
+  <script>
+    let pool = [];
+    let targetPercent = 1;
+    let history = [];
+
+    const gameEl = document.getElementById("game");
+
+    function shuffle(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function render() {
+      const histHtml = history.map(h => `<div class="muted">${h}</div>`).join("");
+      if (!pool.length || targetPercent > 100) {
+        gameEl.innerHTML = `<div class="card"><h2>Run Finished</h2>${histHtml}</div>`;
+        return;
+      }
+      const current = pool[0];
+      gameEl.innerHTML = `
+        <div class="card">
+          ${histHtml}
+          <h2>${current}</h2>
+          <p>Target: <strong>${targetPercent}%+</strong></p>
+          <input id="pct" type="number" min="${targetPercent}" max="100" value="${targetPercent}" />
+          <button id="doneBtn">Done</button>
+          <button id="giveUpBtn" style="background:#ef4444;margin-left:8px;">Give Up</button>
+        </div>
+      `;
+      document.getElementById("doneBtn").onclick = () => {
+        const val = Number(document.getElementById("pct").value);
+        if (Number.isNaN(val) || val < targetPercent || val > 100) return;
+        history.push(`${current} -> ${val}%`);
+        pool.shift();
+        targetPercent = val + 1;
+        render();
+      };
+      document.getElementById("giveUpBtn").onclick = () => {
+        history.push(`${current} -> Gave up at ${targetPercent}%`);
+        pool = [];
+        render();
+      };
+    }
+
+    document.getElementById("startBtn").onclick = () => {
+      const lines = document.getElementById("levelsInput").value
+        .split("\n")
+        .map(s => s.trim())
+        .filter(Boolean);
+      pool = shuffle(lines);
+      targetPercent = 1;
+      history = [];
+      render();
+    };
+  </script>
+</body>
+</html>
