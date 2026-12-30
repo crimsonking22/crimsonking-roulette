@@ -354,10 +354,13 @@
     }
 
     async function fetchLevelsFile(notify = false) {
+      poolStatusEl.textContent = "Loading levels...";
       try {
         const res = await fetch(`${LEVELS_URL}?t=${Date.now()}`, { cache: "no-store" });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
+        const rawText = await res.text();
+        const cleanText = rawText.replace(/[\u200B-\u200F\u2066-\u2069]/g, "");
+        const data = JSON.parse(cleanText);
         const normalized = normalizeLevels(data);
         if (!normalized.length) throw new Error("Empty levels file");
 
@@ -565,3 +568,7 @@
 
       await fetchLevelsFile(false);
       render();
+    })();
+  </script>
+</body>
+</html>
