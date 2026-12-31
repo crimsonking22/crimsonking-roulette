@@ -25,6 +25,7 @@
       color: var(--text);
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       padding: 28px 20px 64px;
+      overflow-x: hidden;
     }
 
     .wrap {
@@ -88,12 +89,11 @@
       font-size: 14px;
       cursor: pointer;
       color: #fff;
-      transition: filter 0.12s ease, transform 0.06s ease, opacity 0.15s ease;
+      transition: filter 0.12s ease, transform 0.06s ease;
     }
 
-    button:hover:not(:disabled) { filter: brightness(1.08); }
-    button:active:not(:disabled) { transform: translateY(1px); }
-    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    button:hover { filter: brightness(1.08); }
+    button:active { transform: translateY(1px); }
 
     .btn-save { background: var(--blue); padding: 9px 16px; }
     .btn-start { background: var(--green); padding: 9px 16px; }
@@ -130,51 +130,23 @@
       padding: 16px 18px;
     }
 
-    .card.roll-in {
-      animation: cardReveal 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+    .card.slide-up {
+      animation: slideFromBottom 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+      will-change: transform, opacity;
     }
 
-    @keyframes cardReveal {
-      from {
+    @keyframes slideFromBottom {
+      0% {
         opacity: 0;
-        transform: translateY(10px) scale(0.988);
+        transform: translateY(100vh);
       }
-      to {
+      15% {
         opacity: 1;
-        transform: translateY(0) scale(1);
       }
-    }
-
-    .roll-placeholder {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 16px 18px;
-      display: grid;
-      grid-template-columns: 210px 1fr auto;
-      gap: 18px;
-      align-items: center;
-      opacity: 0.72;
-    }
-
-    .roll-bar {
-      height: 22px;
-      width: 48%;
-      border-radius: 4px;
-      background: linear-gradient(90deg, #2d3036 25%, #3b3f47 50%, #2d3036 75%);
-      background-size: 200% 100%;
-      animation: shimmer 0.9s linear infinite;
-    }
-
-    .roll-bar.sm {
-      height: 14px;
-      width: 24%;
-      margin-top: 10px;
-    }
-
-    @keyframes shimmer {
-      0% { background-position: 200% 0; }
-      100% { background-position: -200% 0; }
+      100% {
+        opacity: 1;
+        transform: translateY(0);
+      }
     }
 
     .thumb {
@@ -223,7 +195,7 @@
       border-radius: 4px;
     }
 
-    .copy-btn:hover:not(:disabled) {
+    .copy-btn:hover {
       color: var(--text);
       background: var(--surface-2);
     }
@@ -264,7 +236,7 @@
       border-radius: 6px;
       padding: 26px 20px;
       text-align: center;
-      animation: cardReveal 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+      animation: slideFromBottom 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
 
     .results-title {
@@ -300,8 +272,7 @@
       .topbar { grid-template-columns: 1fr; }
       .top-actions { justify-content: flex-start; }
       .card,
-      .card.history,
-      .roll-placeholder { grid-template-columns: 1fr; }
+      .card.history { grid-template-columns: 1fr; }
       .thumb { width: 100%; height: 180px; }
       .controls-col { min-width: 0; }
     }
@@ -334,11 +305,8 @@
   <script>
     const LEVELS_URL = "./levels";
     const STORAGE_KEY = "crimsonking_roulette_run_v1";
-    const ROLL_DELAY_MS = 850;
 
     let sourceLevels = [];
-    let rollTimer = null;
-    let isRolling = false;
     let animateNextCard = false;
 
     let state = {
@@ -409,11 +377,9 @@
     }
 
     function syncTopButton() {
-      const inRun = state.active || state.finished || state.history.length > 0 || isRolling;
+      const inRun = state.active || state.finished || state.history.length > 0;
       runActionBtn.textContent = inRun ? "Restart" : "Start";
       runActionBtn.className = inRun ? "btn-restart" : "btn-start";
-      runActionBtn.disabled = isRolling;
-      saveBtn.disabled = isRolling;
     }
 
     function getHighestPercent() {
@@ -437,35 +403,6 @@
       cardsEl.appendChild(box);
     }
 
-    function renderRollPlaceholder() {
-      const el = document.createElement("div");
-      el.className = "roll-placeholder";
-      el.innerHTML = `
-        <div class="thumb">Rolling...</div>
-        <div>
-          <div class="roll-bar"></div>
-          <div class="roll-bar sm"></div>
-        </div>
-        <div></div>
-      `;
-      cardsEl.appendChild(el);
-    }
-
-    function scheduleRollReveal() {
-      clearTimeout(rollTimer);
-      isRolling = true;
-      animateNextCard = false;
-      render();
-
-      rollTimer = setTimeout(() => {
-        isRolling = false;
-        animateNextCard = true;
-        render();
-        const input = document.getElementById("pctInput");
-        if (input) input.focus();
-      }, ROLL_DELAY_MS);
-    }
-
     function render() {
       cardsEl.innerHTML = "";
       syncTopButton();
@@ -482,11 +419,6 @@
           </div>
         `;
         cardsEl.appendChild(el);
-      }
-
-      if (isRolling) {
-        renderRollPlaceholder();
-        return;
       }
 
       if (state.finished) {
@@ -506,7 +438,7 @@
 
       const current = state.pool[0];
       const card = document.createElement("article");
-      card.className = animateNextCard ? "card active-card roll-in" : "card active-card";
+      card.className = animateNextCard ? "card active-card slide-up" : "card active-card";
       animateNextCard = false;
 
       card.innerHTML = `
@@ -557,10 +489,12 @@
         if (state.pool.length === 0 || state.minPercent > 100) {
           state.active = false;
           state.finished = true;
-          render();
         } else {
-          scheduleRollReveal();
+          animateNextCard = true;
         }
+        render();
+        const nextInput = document.getElementById("pctInput");
+        if (nextInput) nextInput.focus();
       });
 
       card.querySelector("#giveUpBtn").addEventListener("click", () => {
@@ -592,12 +526,13 @@
       state.minPercent = 1;
       state.active = true;
       state.finished = false;
-      scheduleRollReveal();
+      animateNextCard = true;
+      render();
+      const input = document.getElementById("pctInput");
+      if (input) input.focus();
     }
 
     function restartRun() {
-      clearTimeout(rollTimer);
-      isRolling = false;
       animateNextCard = false;
       state.pool = [...sourceLevels];
       state.history = [];
