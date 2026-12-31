@@ -19,6 +19,10 @@
 
     * { box-sizing: border-box; }
 
+    html {
+      overflow-y: scroll;
+    }
+
     body {
       margin: 0;
       background: var(--bg);
@@ -105,6 +109,12 @@
       display: flex;
       flex-direction: column;
       gap: 14px;
+      overflow-anchor: none;
+    }
+
+    .roll-slot {
+      overflow: hidden;
+      border-radius: 6px;
     }
 
     .card {
@@ -131,20 +141,15 @@
     }
 
     .card.slide-up {
-      animation: slideFromBottom 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
-      will-change: transform, opacity;
+      animation: slideFromBottom 0.95s cubic-bezier(0.16, 1, 0.3, 1) both;
+      will-change: transform;
     }
 
     @keyframes slideFromBottom {
       0% {
-        opacity: 0;
-        transform: translateY(100vh);
-      }
-      15% {
-        opacity: 1;
+        transform: translateY(260px);
       }
       100% {
-        opacity: 1;
         transform: translateY(0);
       }
     }
@@ -236,7 +241,7 @@
       border-radius: 6px;
       padding: 26px 20px;
       text-align: center;
-      animation: slideFromBottom 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+      animation: slideFromBottom 0.75s cubic-bezier(0.16, 1, 0.3, 1) both;
     }
 
     .results-title {
@@ -393,14 +398,16 @@
     }
 
     function renderResults() {
-      const box = document.createElement("section");
-      box.className = "results-card";
-      box.innerHTML = `
-        <h2 class="results-title">Results</h2>
-        <div class="results-line">Number of demons: ${state.history.length}</div>
-        <div class="results-line">Highest percent: ${getHighestPercent()}%</div>
+      const slot = document.createElement("div");
+      slot.className = "roll-slot";
+      slot.innerHTML = `
+        <section class="results-card">
+          <h2 class="results-title">Results</h2>
+          <div class="results-line">Number of demons: ${state.history.length}</div>
+          <div class="results-line">Highest percent: ${getHighestPercent()}%</div>
+        </section>
       `;
-      cardsEl.appendChild(box);
+      cardsEl.appendChild(slot);
     }
 
     function render() {
@@ -437,9 +444,14 @@
       }
 
       const current = state.pool[0];
-      const card = document.createElement("article");
-      card.className = animateNextCard ? "card active-card slide-up" : "card active-card";
+      const shouldSlide = animateNextCard;
       animateNextCard = false;
+
+      const slot = document.createElement("div");
+      slot.className = "roll-slot";
+
+      const card = document.createElement("article");
+      card.className = shouldSlide ? "card active-card slide-up" : "card active-card";
 
       card.innerHTML = `
         ${thumbHtml(current)}
@@ -493,8 +505,6 @@
           animateNextCard = true;
         }
         render();
-        const nextInput = document.getElementById("pctInput");
-        if (nextInput) nextInput.focus();
       });
 
       card.querySelector("#giveUpBtn").addEventListener("click", () => {
@@ -504,7 +514,8 @@
         render();
       });
 
-      cardsEl.appendChild(card);
+      slot.appendChild(card);
+      cardsEl.appendChild(slot);
     }
 
     function saveState() {
@@ -528,8 +539,6 @@
       state.finished = false;
       animateNextCard = true;
       render();
-      const input = document.getElementById("pctInput");
-      if (input) input.focus();
     }
 
     function restartRun() {
