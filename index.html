@@ -93,11 +93,12 @@
       font-size: 14px;
       cursor: pointer;
       color: #fff;
-      transition: filter 0.12s ease, transform 0.06s ease;
+      transition: filter 0.12s ease, transform 0.06s ease, opacity 0.15s ease;
     }
 
-    button:hover { filter: brightness(1.08); }
-    button:active { transform: translateY(1px); }
+    button:hover:not(:disabled) { filter: brightness(1.08); }
+    button:active:not(:disabled) { transform: translateY(1px); }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
 
     .btn-save { background: var(--blue); padding: 9px 16px; }
     .btn-start { background: var(--green); padding: 9px 16px; }
@@ -110,11 +111,6 @@
       flex-direction: column;
       gap: 14px;
       overflow-anchor: none;
-    }
-
-    .roll-slot {
-      overflow: hidden;
-      border-radius: 6px;
     }
 
     .card {
@@ -141,15 +137,20 @@
     }
 
     .card.slide-up {
-      animation: slideFromBottom 0.95s cubic-bezier(0.16, 1, 0.3, 1) both;
-      will-change: transform;
+      animation: slideFromBottom 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+      will-change: transform, opacity;
     }
 
     @keyframes slideFromBottom {
       0% {
-        transform: translateY(260px);
+        opacity: 0;
+        transform: translateY(120px);
+      }
+      20% {
+        opacity: 1;
       }
       100% {
+        opacity: 1;
         transform: translateY(0);
       }
     }
@@ -200,7 +201,7 @@
       border-radius: 4px;
     }
 
-    .copy-btn:hover {
+    .copy-btn:hover:not(:disabled) {
       color: var(--text);
       background: var(--surface-2);
     }
@@ -241,7 +242,7 @@
       border-radius: 6px;
       padding: 26px 20px;
       text-align: center;
-      animation: slideFromBottom 0.75s cubic-bezier(0.16, 1, 0.3, 1) both;
+      animation: slideFromBottom 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
     }
 
     .results-title {
@@ -310,8 +311,11 @@
   <script>
     const LEVELS_URL = "./levels";
     const STORAGE_KEY = "crimsonking_roulette_run_v1";
+    const START_DELAY_MS = 900;
 
     let sourceLevels = [];
+    let rollTimer = null;
+    let isRolling = false;
     let animateNextCard = false;
 
     let state = {
@@ -382,9 +386,11 @@
     }
 
     function syncTopButton() {
-      const inRun = state.active || state.finished || state.history.length > 0;
+      const inRun = state.active || state.finished || state.history.length > 0 || isRolling;
       runActionBtn.textContent = inRun ? "Restart" : "Start";
       runActionBtn.className = inRun ? "btn-restart" : "btn-start";
+      runActionBtn.disabled = isRolling;
+      saveBtn.disabled = isRolling;
     }
 
     function getHighestPercent() {
@@ -398,16 +404,14 @@
     }
 
     function renderResults() {
-      const slot = document.createElement("div");
-      slot.className = "roll-slot";
-      slot.innerHTML = `
-        <section class="results-card">
-          <h2 class="results-title">Results</h2>
-          <div class="results-line">Number of demons: ${state.history.length}</div>
-          <div class="results-line">Highest percent: ${getHighestPercent()}%</div>
-        </section>
+      const box = document.createElement("section");
+      box.className = "results-card";
+      box.innerHTML = `
+        <h2 class="results-title">Results</h2>
+        <div class="results-line">Number of demons: ${state.history.length}</div>
+        <div class="results-line">Highest percent: ${getHighestPercent()}%</div>
       `;
-      cardsEl.appendChild(slot);
+      cardsEl.appendChild(box);
     }
 
     function render() {
@@ -428,6 +432,8 @@
         cardsEl.appendChild(el);
       }
 
+      if (isRolling) return;
+
       if (state.finished) {
         renderResults();
         return;
@@ -446,9 +452,6 @@
       const current = state.pool[0];
       const shouldSlide = animateNextCard;
       animateNextCard = false;
-
-      const slot = document.createElement("div");
-      slot.className = "roll-slot";
 
       const card = document.createElement("article");
       card.className = shouldSlide ? "card active-card slide-up" : "card active-card";
@@ -514,8 +517,7 @@
         render();
       });
 
-      slot.appendChild(card);
-      cardsEl.appendChild(slot);
+      cardsEl.appendChild(card);
     }
 
     function saveState() {
@@ -532,16 +534,26 @@
       if (!sourceLevels.length) await fetchLevelsFile(true);
       if (!sourceLevels.length) return showToast("Could not load levels file");
 
+      clearTimeout(rollTimer);
       state.pool = shuffle(sourceLevels);
       state.history = [];
       state.minPercent = 1;
       state.active = true;
       state.finished = false;
-      animateNextCard = true;
+      isRolling = true;
+      animateNextCard = false;
       render();
+
+      rollTimer = setTimeout(() => {
+        isRolling = false;
+        animateNextCard = true;
+        render();
+      }, START_DELAY_MS);
     }
 
     function restartRun() {
+      clearTimeout(rollTimer);
+      isRolling = false;
       animateNextCard = false;
       state.pool = [...sourceLevels];
       state.history = [];
@@ -556,7 +568,7 @@
     saveBtn.addEventListener("click", saveState);
 
     runActionBtn.addEventListener("click", async () => {
-      const inRun = state.active || state.finished || state.history.length > 0;
+      const inRun = state.active || state.finished || state.history.length > 0 || isRolling;
       if (inRun) {
         restartRun();
       } else {
